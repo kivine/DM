@@ -1,0 +1,706 @@
+﻿1. Apply data cleaning techniques on any dataset
+
+
+import pandas as pd
+
+
+# 1. Load dataset safely
+df = pd.read_csv(
+    r"C:\Users\aneze\Downloads\Data Mining\ClaveVectors_Firm_Teacher_Model.txt",
+    sep=r"\s+",
+    header=None,
+    engine='python',
+    on_bad_lines='skip'
+)
+
+
+# 2. Keep only first 10 columns (dataset has 20, but we name 10)
+df = df.iloc[:, :10]
+
+
+# 3. Assign column names
+df.columns = [
+    'Clarity', 'Originality', 'Methodology', 'Relevance',
+    'Significance', 'Readability', 'References', 'Length',
+    'Decision', 'Reviewer_Confidence'
+]
+
+
+# 4. Handle missing values
+df.fillna(df.mode().iloc[0], inplace=True)
+
+
+# 5. Remove duplicates
+df.drop_duplicates(inplace=True)
+
+
+# 6. Convert to numeric
+df = df.apply(pd.to_numeric, errors='coerce')
+df.fillna(df.mode().iloc[0], inplace=True)
+
+
+# 7. Outlier handling (for non-binary columns)
+for col in df.columns:
+    if df[col].nunique() > 2:
+        Q1 = df[col].quantile(0.25)
+        Q3 = df[col].quantile(0.75)
+        IQR = Q3 - Q1
+        df = df[(df[col] >= Q1 - 1.5 * IQR) & (df[col] <= Q3 + 1.5 * IQR)]
+
+
+# 8. Save cleaned file
+df.to_csv("Cleaned_Paper_Reviews.csv", index=False)
+print("✅ Cleaning completed successfully. Saved as 'Cleaned_Paper_Reviews.csv'")
+
+
+
+
+2. Apply data pre-processing techniques such as standardization/normalization, transformation, aggregation, discretization/binarization, sampling etc. on any dataset
+
+
+import pandas as pd
+from sklearn.preprocessing import StandardScaler, MinMaxScaler, KBinsDiscretizer, Binarizer
+import numpy as np
+# Note: The original code implies an environment like Jupyter/Colab where 'display' is available,
+# but using 'print' for display in a standard script is generally equivalent.
+
+
+# Step 1: Import libraries (already done above, but repeated for context)
+# import pandas as pd
+# from sklearn.preprocessing import StandardScaler, MinMaxScaler, KBinsDiscretizer, Binarizer
+# import numpy as np
+
+
+# Step 2: Load dataset from an online source (Seaborn Iris dataset)
+df = pd.read_csv("https://raw.githubusercontent.com/mwaskom/seaborn-data/master/iris.csv")
+print("Original Dataset:")
+# display(df.head())
+
+
+# Step 3: Standardization - zero mean & unit variance
+scaler = StandardScaler()
+features = ['sepal_length', 'sepal_width', 'petal_length', 'petal_width']
+df[features] = scaler.fit_transform(df[features])
+
+
+# Step 4: Normalization - scale features between 0 and 1
+minmax = MinMaxScaler()
+df[features] = minmax.fit_transform(df[features])
+
+
+# Step 5: Transformation - log transformation to reduce skewness
+df['log_petal_length'] = np.log1p(df['petal_length'])
+
+
+# Step 6: Aggregation - mean by species
+agg_df = df.groupby('species').mean()
+print("\nAggregated Means by Species:")
+# display(agg_df)
+
+
+# Step 7: Discretization & Binarization
+# Discretization: Converts a continuous variable into categorical bins
+discretizer = KBinsDiscretizer(n_bins=3, encode='ordinal', strategy='uniform')
+df['sepal_length_bins'] = discretizer.fit_transform(df[['sepal_length']])
+
+
+# Binarization: Converts a continuous variable into binary (0 or 1) based on a threshold
+binarizer = Binarizer(threshold=0.5)
+df['wide_petal'] = binarizer.fit_transform(df[['petal_width']])
+
+
+# Step 8: Sampling - take 10% of the dataset
+sample_df = df.sample(frac=0.1, random_state=42)
+print("\nSample of Preprocessed Data:")
+# display(sample_df.head())
+
+
+# Step 9: Save the preprocessed dataset
+df.to_csv("Preprocessed_Iris.csv", index=False)
+print("✅ Pre-processing complete. File saved as 'Preprocessed_Iris.csv'")
+
+
+
+
+3. Run Apriori algorithm to find frequent item sets and association rules on 2 real datasets and use appropriate evaluation measures to compute correctness of obtained patterns a) Use minimum support as 50% and minimum confidence as 75% b) Use minimum support as 60% and minimum confidence as 60 %
+
+
+import pandas as pd
+from mlxtend.preprocessing import TransactionEncoder
+from mlxtend.frequent_patterns import apriori, association_rules
+
+
+# Step 1: Import Libraries (done above)
+
+
+# Step 2: Create and Preprocess the Dataset
+dataset = [
+    ['Bread', 'Milk'],
+    ['Butter', 'Eggs'],
+    ['Milk', 'Diapers', 'Beer', 'Bread'],
+    ['Bread', 'Butter', 'Diapers'],
+    ['Milk', 'Diapers', 'Bread', 'Butter'],
+    ['Butter', 'Eggs']
+]
+
+
+# Convert the list of lists into a one-hot encoded DataFrame
+encoder = TransactionEncoder()
+encoded_data = encoder.fit(dataset).transform(dataset)
+df = pd.DataFrame(encoded_data, columns=encoder.columns_)
+
+
+print("=== One-Hot Encoded Dataset ===")
+print(df.head(), "\n")
+
+
+# --- Step 3a: Run Apriori Algorithm (50% Support & 75% Confidence) ---
+print("=== Apriori Results: 50% Support & 75% Confidence ===")
+frequent_itemsets_1 = apriori(df, min_support=0.5, use_colnames=True)
+print("\nFrequent Itemsets:")
+print(frequent_itemsets_1)
+
+
+rules_1 = association_rules(frequent_itemsets_1, metric="confidence", min_threshold=0.75)
+print("\nAssociation Rules:")
+print(rules_1[['antecedents', 'consequents', 'support', 'confidence', 'lift']], "\n")
+
+
+
+
+# --- Step 3b: Run Apriori Algorithm (60% Support & 60% Confidence) ---
+print("=== Apriori Results: 60% Support & 60% Confidence ===")
+frequent_itemsets_2 = apriori(df, min_support=0.6, use_colnames=True)
+print("\nFrequent Itemsets:")
+print(frequent_itemsets_2)
+
+
+rules_2 = association_rules(frequent_itemsets_2, metric="confidence", min_threshold=0.6)
+print("\nAssociation Rules:")
+print(rules_2[['antecedents', 'consequents', 'support', 'confidence', 'lift']], "\n")
+
+
+
+
+# Step 4: Evaluate with Lift Metric
+print("=== Evaluation: Strong Rules (Lift > 1) ===")
+
+
+# Filter rules_1 (50% Support, 75% Confidence)
+strong_rules_1 = rules_1[rules_1['lift'] > 1]
+print("\nStrong Rules (50% Support, 75% Confidence):")
+if not strong_rules_1.empty:
+    print(strong_rules_1[['antecedents', 'consequents', 'lift']])
+else:
+    print("No strong rules found (Lift <= 1)")
+
+
+# Filter rules_2 (60% Support, 60% Confidence)
+strong_rules_2 = rules_2[rules_2['lift'] > 1]
+print("\nStrong Rules (60% Support, 60% Confidence):")
+if not strong_rules_2.empty:
+    print(strong_rules_2[['antecedents', 'consequents', 'lift']])
+else:
+    print("No strong rules found (Lift <= 1)")
+
+
+
+
+# Step 5: Summary Output
+print("\n=== Summary ===")
+print("• With 50% support & 75% confidence, multiple high-confidence rules appear.")
+print("• With 60% support & 60% confidence, only frequent and reliable itemsets remain.")
+print("• Higher thresholds reduce quantity but improve quality of discovered patterns.")
+print("• Apriori effectively identifies useful relationships in transactional data.")
+
+
+
+
+
+
+
+
+
+
+
+
+4. K-nearest, classification algorithms to build classifiers on any two datasets. Pre-process the datasets using techniques specified in Q2. Compare the Accuracy, Precision, Recall and F1 measure reported for each dataset using the abovementioned classifiers under the following situations: i. Using Holdout method (Random sampling): a) Training set = 80% Test set = 20% b) Training set = 66.6% (2/3rd of total), Test set = 33.3% ii. Using Cross-Validation: a) 10-fold b) 5-fold
+
+
+# K-NEAREST NEIGHBOR CLASSIFICATION (IRIS & WINE DATASETS)
+
+
+# Step 1: Import Libraries
+import pandas as pd
+import numpy as np
+from sklearn.model_selection import train_test_split, cross_val_score, StratifiedKFold
+from sklearn.preprocessing import StandardScaler
+from sklearn.neighbors import KNeighborsClassifier
+from sklearn.datasets import load_iris, load_wine
+from sklearn.metrics import accuracy_score, precision_score, recall_score, f1_score
+
+
+# Step 2: Load Online Datasets
+iris = load_iris()
+wine = load_wine()
+
+
+datasets = {
+    "Iris": (pd.DataFrame(iris.data, columns=iris.feature_names), iris.target),
+    "Wine": (pd.DataFrame(wine.data, columns=wine.feature_names), wine.target)
+}
+
+
+results = []
+
+
+# Step 3: Process and Evaluate Each Dataset
+for name, (X, y) in datasets.items():
+    print(f"\n===== {name} Dataset =====")
+
+
+    # Standardization (mean=0, std=1)
+    scaler = StandardScaler()
+    X_scaled = scaler.fit_transform(X)
+
+
+    # Define model
+    knn = KNeighborsClassifier(n_neighbors=5)
+
+
+    # --- Holdout Method (a) 80/20 split ---
+    X_train, X_test, y_train, y_test = train_test_split(X_scaled, y, test_size=0.2, random_state=42, stratify=y)
+    knn.fit(X_train, y_train)
+    y_pred = knn.predict(X_test)
+    
+    # Store results for 80/20 Holdout
+    results.append([
+        name,
+        "Holdout 80/20",
+        accuracy_score(y_test, y_pred),
+        precision_score(y_test, y_pred, average='weighted'),
+        recall_score(y_test, y_pred, average='weighted'),
+        f1_score(y_test, y_pred, average='weighted')
+    ])
+
+
+    # --- Holdout Method (b) 66.6/33.3 split ---
+    X_train, X_test, y_train, y_test = train_test_split(X_scaled, y, test_size=0.333, random_state=42, stratify=y)
+    knn.fit(X_train, y_train)
+    y_pred = knn.predict(X_test)
+
+
+    # Store results for 66.6/33.3 Holdout
+    results.append([
+        name,
+        "Holdout 66.6/33.3",
+        accuracy_score(y_test, y_pred),
+        precision_score(y_test, y_pred, average='weighted'),
+        recall_score(y_test, y_pred, average='weighted'),
+        f1_score(y_test, y_pred, average='weighted')
+    ])
+
+
+    # --- Cross-Validation (a) 10-fold ---
+    kfold_10 = StratifiedKFold(n_splits=10, shuffle=True, random_state=42)
+    cv_acc_10 = cross_val_score(knn, X_scaled, y, cv=kfold_10, scoring='accuracy').mean()
+    cv_pre_10 = cross_val_score(knn, X_scaled, y, cv=kfold_10, scoring='precision_weighted').mean()
+    cv_rec_10 = cross_val_score(knn, X_scaled, y, cv=kfold_10, scoring='recall_weighted').mean()
+    cv_f1_10 = cross_val_score(knn, X_scaled, y, cv=kfold_10, scoring='f1_weighted').mean()
+
+
+    # Store results for 10-Fold CV
+    results.append([name, "10-Fold CV", cv_acc_10, cv_pre_10, cv_rec_10, cv_f1_10])
+
+
+    # --- Cross-Validation (b) 5-fold ---
+    kfold_5 = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)
+    cv_acc_5 = cross_val_score(knn, X_scaled, y, cv=kfold_5, scoring='accuracy').mean()
+    cv_pre_5 = cross_val_score(knn, X_scaled, y, cv=kfold_5, scoring='precision_weighted').mean()
+    cv_rec_5 = cross_val_score(knn, X_scaled, y, cv=kfold_5, scoring='recall_weighted').mean()
+    cv_f1_5 = cross_val_score(knn, X_scaled, y, cv=kfold_5, scoring='f1_weighted').mean()
+    
+    # Store results for 5-Fold CV
+    results.append([name, "5-Fold CV", cv_acc_5, cv_pre_5, cv_rec_5, cv_f1_5])
+
+
+# Step 4: Display Comparison Results
+metrics = pd.DataFrame(results, columns=["Dataset", "Validation Method", "Accuracy", "Precision", "Recall", "F1-Score"])
+print("\n========== PERFORMANCE COMPARISON ==========")
+# display(metrics.round(4)) # Assuming 'display' function from environment
+print(metrics.round(4))
+
+
+ and Decision tree
+
+
+# DECISION TREE CLASSIFIER EVALUATION
+
+
+# Step 1: Import Libraries
+import pandas as pd
+import numpy as np
+from sklearn.model_selection import train_test_split, cross_val_score
+from sklearn.datasets import load_iris, load_wine
+from sklearn.tree import DecisionTreeClassifier
+from sklearn.preprocessing import StandardScaler, MinMaxScaler
+from sklearn.metrics import accuracy_score, precision_score, recall_score, f1_score
+
+
+# Step 2: Define Evaluation Function
+def evaluate_model(X, y, test_sizes, cv_folds):
+    """
+    Evaluates a Decision Tree Classifier using specified Holdout splits
+    and Cross-Validation folds, returning a DataFrame of metrics.
+    """
+    model = DecisionTreeClassifier(random_state=42)
+    results = []
+
+
+    # --- 1. Holdout Method Evaluation ---
+    for test_size in test_sizes:
+        # Split data
+        X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=test_size, random_state=42)
+        
+        # Train and Predict
+        model.fit(X_train, y_train)
+        y_pred = model.predict(X_test)
+        
+        # Store results
+        results.append({
+            "Split": f"Holdout ({int((1-test_size)*100)}%-{int(test_size*100)}%)",
+            "Accuracy": accuracy_score(y_test, y_pred),
+            "Precision": precision_score(y_test, y_pred, average='weighted'),
+            "Recall": recall_score(y_test, y_pred, average='weighted'),
+            "F1": f1_score(y_test, y_pred, average='weighted')
+        })
+
+
+    # --- 2. Cross-Validation Evaluation ---
+    for folds in cv_folds:
+        # Cross-Validation scores
+        cv_accuracy = np.mean(cross_val_score(model, X, y, cv=folds, scoring='accuracy'))
+        cv_precision = np.mean(cross_val_score(model, X, y, cv=folds, scoring='precision_weighted'))
+        cv_recall = np.mean(cross_val_score(model, X, y, cv=folds, scoring='recall_weighted'))
+        cv_f1 = np.mean(cross_val_score(model, X, y, cv=folds, scoring='f1_weighted'))
+        
+        # Store results
+        results.append({
+            "Split": f"{folds}-fold Cross-Validation",
+            "Accuracy": cv_accuracy,
+            "Precision": cv_precision,
+            "Recall": cv_recall,
+            "F1": cv_f1
+        })
+        
+    return pd.DataFrame(results)
+
+
+# Step 3: Load Datasets
+datasets = {
+    "Iris": load_iris(),
+    "Wine": load_wine()
+}
+
+
+# Step 4: Process and Evaluate Each Dataset
+for name, dataset in datasets.items():
+    print(f"\n======== {name} Dataset ========")
+    
+    # Scale Data (StandardScaler then MinMaxScaler, as shown in the K-NN example structure)
+    X_std = StandardScaler().fit_transform(dataset.data)
+    X_norm = MinMaxScaler().fit_transform(X_std)
+    
+    # Evaluate model using defined splits and folds
+    df = evaluate_model(
+        X_norm, 
+        dataset.target, 
+        test_sizes=[0.2, 0.333], 
+        cv_folds=[10, 5]
+    )
+    
+    # Display results for the current dataset
+    print(df)
+
+
+Naive bayes
+
+
+# DECISION TREE CLASSIFIER EVALUATION
+
+
+# Step 1: Import Libraries
+import pandas as pd
+import numpy as np
+from sklearn.model_selection import train_test_split, cross_val_score
+from sklearn.datasets import load_iris, load_wine
+from sklearn.tree import DecisionTreeClassifier
+from sklearn.preprocessing import StandardScaler, MinMaxScaler
+from sklearn.metrics import accuracy_score, precision_score, recall_score, f1_score
+
+
+# Step 2: Define Evaluation Function
+def evaluate_model(X, y, test_sizes, cv_folds):
+    """
+    Evaluates a Decision Tree Classifier using specified Holdout splits
+    and Cross-Validation folds, returning a DataFrame of metrics.
+    """
+    model = DecisionTreeClassifier(random_state=42)
+    results = []
+
+
+    # --- 1. Holdout Method Evaluation ---
+    for test_size in test_sizes:
+        # Split data
+        X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=test_size, random_state=42)
+        
+        # Train and Predict
+        model.fit(X_train, y_train)
+        y_pred = model.predict(X_test)
+        
+        # Store results
+        results.append({
+            "Split": f"Holdout ({int((1-test_size)*100)}%-{int(test_size*100)}%)",
+            "Accuracy": accuracy_score(y_test, y_pred),
+            "Precision": precision_score(y_test, y_pred, average='weighted'),
+            "Recall": recall_score(y_test, y_pred, average='weighted'),
+            "F1": f1_score(y_test, y_pred, average='weighted')
+        })
+
+
+    # --- 2. Cross-Validation Evaluation ---
+    for folds in cv_folds:
+        # Cross-Validation scores
+        cv_accuracy = np.mean(cross_val_score(model, X, y, cv=folds, scoring='accuracy'))
+        cv_precision = np.mean(cross_val_score(model, X, y, cv=folds, scoring='precision_weighted'))
+        cv_recall = np.mean(cross_val_score(model, X, y, cv=folds, scoring='recall_weighted'))
+        cv_f1 = np.mean(cross_val_score(model, X, y, cv=folds, scoring='f1_weighted'))
+        
+        # Store results
+        results.append({
+            "Split": f"{folds}-fold Cross-Validation",
+            "Accuracy": cv_accuracy,
+            "Precision": cv_precision,
+            "Recall": cv_recall,
+            "F1": cv_f1
+        })
+        
+    return pd.DataFrame(results)
+
+
+# Step 3: Load Datasets
+datasets = {
+    "Iris": load_iris(),
+    "Wine": load_wine()
+}
+
+
+# Step 4: Process and Evaluate Each Dataset
+for name, dataset in datasets.items():
+    print(f"\n======== {name} Dataset ========")
+    
+    # Scale Data (StandardScaler then MinMaxScaler, as shown in the K-NN example structure)
+    X_std = StandardScaler().fit_transform(dataset.data)
+    X_norm = MinMaxScaler().fit_transform(X_std)
+    
+    # Evaluate model using defined splits and folds
+    df = evaluate_model(
+        X_norm, 
+        dataset.target, 
+        test_sizes=[0.2, 0.333], 
+        cv_folds=[10, 5]
+    )
+    
+    # Display results for the current dataset
+    print(df)
+
+
+
+
+5. Apply simple K-means algorithm for clustering any dataset. Compare the performance of clusters by varying the algorithm parameters. For a given set of parameters, plot a line graph depicting MSE obtained after each iteration.
+
+
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+from sklearn.cluster import KMeans
+from sklearn.preprocessing import StandardScaler
+
+
+# --- K-MEANS CLUSTERING ASSIGNMENT COMPLETE WORKING CODE ---
+
+
+# Step 1: Load Dataset (using Iris from URL)
+df = pd.read_csv("https://raw.githubusercontent.com/mwaskom/seaborn-data/master/iris.csv")
+
+
+# Extract only the numeric features
+X = df[['sepal_length', 'sepal_width', 'petal_length', 'petal_width']]
+
+
+# Step 2: Standardization
+scaler = StandardScaler()
+X = scaler.fit_transform(X)
+
+
+
+
+# --- Step 3: Apply K-Means (K=3) ---
+kmeans = KMeans(n_clusters=3, random_state=42, n_init=10)
+kmeans.fit(X)
+
+
+print("\nCluster Labels for K=3:")
+print(kmeans.labels_)
+
+
+
+
+# --- Step 4: Compare Performance by Varying K (ELBOW METHOD) ---
+inertias = []
+K_range = range(2, 8)
+
+
+for k in K_range:
+    km = KMeans(n_clusters=k, random_state=42, n_init=10)
+    km.fit(X)
+    inertias.append(km.inertia_)
+
+
+plt.figure(figsize=(8, 5))
+plt.plot(K_range, inertias, marker='o')
+plt.xlabel("Number of Clusters (K)")
+plt.ylabel("MSE / Inertia")
+plt.title("Elbow Method for Optimal K")
+plt.grid(True)
+# plt.show()
+print("\n")
+
+
+
+
+# --- Step 5: Track MSE After Each Iteration (Manual K-Means) ---
+def track_mse(X, k, max_iter=15):
+    """Manually tracks MSE per iteration for K-Means."""
+    np.random.seed(42)
+    # 1. Randomly select initial centroids
+    random_idx = np.random.choice(len(X), k, replace=False)
+    centroids = X[random_idx]
+    mse_list = []
+
+
+    for _ in range(max_iter):
+        # 2. Assign points to nearest centroid (Euclidean distance)
+        distances = np.linalg.norm(X[:, None] - centroids[None, :], axis=2)
+        labels = np.argmin(distances, axis=1)
+
+
+        # 3. Recompute centroids
+        new_centroids = np.array([X[labels == j].mean(axis=0) for j in range(k)])
+        
+        # 4. Compute MSE for this iteration
+        mse = 0
+        for j in range(k):
+            cluster_points = X[labels == j]
+            # Sum of squared distances from points to their new centroid
+            mse += np.sum((cluster_points - new_centroids[j]) ** 2)
+        mse_list.append(mse)
+
+
+        # 5. Check for convergence (centroids do not change)
+        if np.allclose(centroids, new_centroids):
+            break
+        
+        centroids = new_centroids
+    return mse_list
+
+
+# Run tracking for K = 3
+X_array = np.array(X) # Ensure X is a numpy array for the manual function
+mse_iterations = track_mse(X_array, k=3)
+print("\nManual MSE per Iteration (K=3):")
+print(mse_iterations)
+
+
+
+
+# --- Step 6: Plot MSE vs Iterations ---
+plt.figure(figsize=(8, 5))
+plt.plot(range(1, len(mse_iterations) + 1), mse_iterations, marker='o')
+plt.xlabel("Iteration")
+plt.ylabel("MSE")
+plt.title("MSE Reduction per Iteration (K = 3)")
+plt.grid(True)
+# plt.show()
+print("\n")
+
+
+
+
+6. Perform density-based clustering algorithm on a downloaded dataset and evaluate the cluster quality by changing the algorithm's parameters.
+
+
+import pandas as pd
+from sklearn.datasets import load_iris
+from sklearn.preprocessing import StandardScaler
+from sklearn.cluster import DBSCAN
+from sklearn.metrics import silhouette_score, davies_bouldin_score
+import numpy as np
+
+
+# Load the Iris dataset
+iris = load_iris()
+X = pd.DataFrame(iris.data, columns=iris.feature_names)
+
+
+# Scale the data (Crucial for distance-based algorithms like DBSCAN)
+scaler = StandardScaler()
+X_scaled = scaler.fit_transform(X)
+
+
+
+
+# Define parameter ranges to test
+eps_values = [0.5, 0.7, 1.0, 1.2]  # Max distance for neighbor
+min_samples_values = [3, 5, 8]     # Minimum points required for density
+
+
+results = []
+
+
+for eps in eps_values:
+    for min_samples in min_samples_values:
+        # Apply DBSCAN
+        dbscan = DBSCAN(eps=eps, min_samples=min_samples)
+        labels = dbscan.fit_predict(X_scaled)
+
+
+        # Number of clusters (excluding noise, label -1)
+        n_clusters = len(set(labels)) - (1 if -1 in labels else 0)
+        
+        # Check if clustering is valid (must have at least 2 clusters and not all noise)
+        if n_clusters >= 2 and len(set(labels)) > 1:
+            silhouette = silhouette_score(X_scaled, labels)
+            davies_bouldin = davies_bouldin_score(X_scaled, labels)
+        else:
+            # If all points are noise or only one cluster is found, these metrics are invalid.
+            silhouette = np.nan
+            davies_bouldin = np.nan
+        
+        # Store results
+        results.append({
+            'eps': eps,
+            'min_samples': min_samples,
+            'N_Clusters': n_clusters,
+            'N_Noise_Points': list(labels).count(-1),
+            'Silhouette_Score': silhouette,
+            'Davies_Bouldin_Index': davies_bouldin
+        })
+
+
+# Convert results to DataFrame for display
+results_df = pd.DataFrame(results)
+
+
+print("\n\n=== DBSCAN Clustering Evaluation Results ===")
+print(results_df)
